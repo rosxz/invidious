@@ -113,12 +113,20 @@ def extract_video_info(video_id : String)
   # Convert URLs, if those are present
   if streaming_data = player_response["streamingData"]?
     %w[formats adaptiveFormats].each do |key|
-      streaming_data.as_h[key]?.try &.as_a.each do |format|
-        format = format.as_h
-        if format["url"]?.nil?
-          format["url"] = format["signatureCipher"]
+      streaming_data.as_h[key]?.try &.as_a.tap do |formats|
+        cleaned = [] of JSON::Any
+        formats.each do |format|
+          format_hash = format.as_h
+          if format_hash["url"]?.nil? && format_hash["signatureCipher"]?.nil?
+            next
+          end
+          if format_hash["url"]?.nil?
+            format_hash["url"] = format_hash["signatureCipher"]
+          end
+          format_hash["url"] = JSON::Any.new(convert_url(format_hash))
+          cleaned << JSON::Any.new(format_hash)
         end
-        format["url"] = JSON::Any.new(convert_url(format))
+        streaming_data.as_h[key] = JSON::Any.new(cleaned)
       end
     end
 
